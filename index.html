@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>色まぜ実験室</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:#fff8ec;color:#333;text-align:center;font-family:"UD デジタル 教科書体 N-R","UD デジタル 教科書体 NK-R","UD Digi Kyokasho N-R","UD Digi Kyokasho NK-R","Klee One","Hiragino Maru Gothic ProN",sans-serif}
+main{max-width:620px;margin:auto;padding:12px}
+h1{font-size:1.6rem;margin:8px}
+button{font:inherit;font-size:1.05rem;color:#333;background:#fff;border:2px solid #e8a33d;border-radius:12px;padding:9px 12px;margin:3px;touch-action:manipulation;cursor:pointer}
+button.on{background:#f6b64c;font-weight:bold}
+.card{background:#fff;border-radius:16px;padding:12px;margin-top:8px}
+.bowls{display:flex;justify-content:center;gap:18px;align-items:flex-end}
+.bowl{width:150px;height:150px;border-radius:50%;border:6px solid #ccc;background:#f4f4f4;margin:4px auto;transition:background-color .5s}
+#paints{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:10px 0}
+#paints button{margin:0;padding:8px 0;font-size:.82rem}
+#lab.basic #paints .extra{display:none}
+.dot{display:block;width:36px;height:36px;border-radius:50%;border:2px solid #999;margin:0 auto 4px}
+.chip{display:inline-block;width:92px;margin:4px;font-size:.85rem;vertical-align:top}
+.chip i{display:block;height:46px;border-radius:10px;border:1px solid #999}
+.msg{font-size:1.25rem;min-height:1.8em;margin:6px}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+<h1>🎨 色まぜ実験室</h1>
+<nav><button class="on" data-m="free">じゆうに実験</button><button data-m="make">色づくりチャレンジ</button><button data-m="quiz">何色になる？</button><button data-m="wheel">色相環</button></nav>
+
+<div class="card" id="lab">
+<div id="score"></div>
+<div class="bowls">
+<div id="goal" hidden><div>この色を作ろう</div><div class="bowl" id="target"></div><div id="tname"></div></div>
+<div><div>パレット</div><div class="bowl" id="mix"></div><div id="name">絵の具を入れてね</div></div>
+</div>
+<div class="msg" id="msg"></div>
+<div id="recipe"></div>
+<div id="paints"></div>
+<button id="undo">↩ 1てき もどす</button><button id="clear">🧽 あらう</button>
+<button id="check" hidden>✅ できた！</button><button id="hint" hidden>💡 ヒント</button><button id="next" hidden>次の色 ▶</button>
+</div>
+
+<div class="card" id="quiz" hidden>
+<div id="qscore"></div>
+<div class="msg" id="qq"></div>
+<div id="qc"></div>
+<div class="msg" id="qmsg"></div>
+<div class="bowl" id="qbowl"></div>
+</div>
+
+<div class="card" id="wheel" hidden>
+<div>色をおしてみよう</div>
+<svg id="ring" viewBox="0 0 340 340" style="width:100%;max-width:380px"></svg>
+<div class="msg" id="wname">むかい合う色が「補色」</div>
+<div class="bowls" id="wpair" style="gap:12px"></div>
+<p id="wtext"></p>
+<div style="background:#fff3d6;border-radius:12px;padding:10px;text-align:left;line-height:1.8">
+<b>💡 補色（ほしょく）って何？</b><br>
+色相環で<b>ま向かいにある色</b>どうしのことです。たとえば「赤」と「青緑」です。
+<ul style="padding-left:1.2em;margin:6px 0">
+<li><b>ならべると</b>、おたがいがくっきり目立ちます。</li>
+<li><b>まぜると</b>、にごった暗い色になります。</li>
+</ul>
+くらべてみよう（どちらも赤い文字です）
+<div style="text-align:center"><span style="display:inline-block;background:#458c79;color:#ff4a3a;font-weight:bold;border-radius:10px;padding:12px 14px;margin:4px">目立つ！</span><span style="display:inline-block;background:#d65a4a;color:#ff4a3a;font-weight:bold;border-radius:10px;padding:12px 14px;margin:4px">目立たない</span></div>
+絵やポスターで目立たせたいところに使ってみよう！
+</div>
+</div>
+
+<div class="card" id="book">
+<div>📖 色ずかん <span id="count"></span></div>
+<div id="chips"></div>
+<p style="font-size:.85rem">※画面の色です。本物の絵の具とは少しちがって見えることがあります。</p>
+</div>
+</main>
+<script>
+const $=s=>document.querySelector(s);
+// 絵の具の順: 赤 黄 青 白 黒
+const P=[['あか','#e60012'],['きいろ','#ffe100'],['あお','#1d50a2'],['しろ','#ffffff'],['くろ','#111111'],
+['レモンいろ','#fff23f'],['やまぶきいろ','#fcb800'],['しゅいろ','#ec5420'],['おうどいろ','#c8871e'],['ちゃいろ','#7d3b22'],['きみどり','#7dbe2c'],['ビリジアン','#00765a'],['あいいろ','#17285c']];
+// それぞれの絵の具が 赤・黄・青・白・黒 のどれに近いか
+const COMP=[[1,0,0,0,0],[0,1,0,0,0],[0,0,1,0,0],[0,0,0,1,0],[0,0,0,0,1],
+[0,.9,0,.1,0],[.15,.85,0,0,0],[.75,.25,0,0,0],[.25,.6,.05,0,.1],[.5,.3,.2,0,0],[0,.7,.3,0,0],[0,.4,.6,0,0],[0,0,.85,0,.15]];
+// 赤・黄・青の混ざり方（色の立方体の8つの角）
+const C={'000':[255,255,255],'100':[230,0,18],'010':[255,225,0],'001':[29,80,162],'110':[243,135,0],'101':[128,40,135],'011':[0,150,70],'111':[105,62,35]};
+function color(a){const n=a.reduce((x,y)=>x+y,0);if(!n)return null;
+const sum=[0,0,0,0,0];a.forEach((v,i)=>COMP[i].forEach((x,j)=>sum[j]+=v*x));
+const out=model(sum);
+a.forEach((v,i)=>{if(v&&i>4){const own=model(COMP[i]),h=parseInt(P[i][1].slice(1),16);[h>>16,h>>8&255,h&255].forEach((x,j)=>out[j]+=(x-own[j])*v/n)}});
+return out.map(v=>Math.max(0,Math.min(255,Math.round(v))))}
+function model(a){const [r,y,b,w,k]=a,total=r+y+b+w+k,ch=r+y+b;if(!total)return null;
+let base=[0,0,0];const m=Math.max(r,y,b);
+if(ch){const t=[r/m,y/m,b/m];for(const key in C){let f=1;for(let i=0;i<3;i++)f*=key[i]==='1'?t[i]:1-t[i];C[key].forEach((v,j)=>base[j]+=v*f)}}
+const wc=ch, ww=w*1.0, wk=k*2.0;
+return base.map(v=>Math.round((v*wc+255*ww+20*wk)/(wc+ww+wk)))}
+const css=c=>c?`rgb(${c})`:'#f4f4f4';
+const dist=(a,b)=>Math.hypot(...a.map((v,i)=>v-b[i]));
+const BOOK=[['あか',[1,0,0,0,0]],['きいろ',[0,1,0,0,0]],['あお',[0,0,1,0,0]],['しろ',[0,0,0,1,0]],['くろ',[0,0,0,0,1]],
+['オレンジ',[1,1,0,0,0]],['みどり',[0,1,1,0,0]],['むらさき',[1,0,1,0,0]],['ちゃいろ',[1,1,1,0,0]],
+['ピンク',[1,0,0,2,0]],['水色',[0,0,1,3,0]],['クリーム色',[0,1,0,3,0]],['はいいろ',[0,0,0,2,1]],
+['きみどり',[0,3,1,0,0]],['山ぶき色',[1,3,0,0,0]],['朱色',[3,1,0,0,0]],['うすだいだい',[1,2,0,6,0]],
+['ふじ色',[1,0,1,4,0]],['わかくさ色',[0,3,1,4,0]],['ふかみどり',[0,1,1,0,1]],['こん色',[0,0,3,0,1]],['えんじ色',[3,0,0,0,1]]].map(([n,a])=>({n,a,c:color(a)}));
+const nameOf=c=>{let best=BOOK.reduce((p,q)=>dist(q.c,c)<dist(p.c,c)?q:p);return {item:best,d:dist(best.c,c)}};
+let found=[];try{found=JSON.parse(localStorage.getItem('iroFound'))||[]}catch(e){}
+function drawBook(){$('#count').textContent=`${found.length} / ${BOOK.length}`;$('#chips').innerHTML=BOOK.map(b=>found.includes(b.n)?`<span class="chip"><i style="background:${css(b.c)}"></i>${b.n}<br><small>${text(b.a)}</small></span>`:'<span class="chip"><i style="background:#ddd"></i>？</span>').join('')}
+const text=a=>a.map((v,i)=>v?P[i][0]+v:'').filter(x=>x).join('＋');
+let drops=[],mode='free',target=null,ok=0;
+const amounts=()=>P.map((_,i)=>drops.filter(d=>d===i).length);
+function update(){const a=amounts(),c=color(a);$('#mix').style.backgroundColor=css(c);$('#recipe').textContent=text(a);$('#msg').textContent='';
+if(!c){$('#name').textContent='絵の具を入れてね';return}
+const {item,d}=nameOf(c),used=a.filter(v=>v).length,extra=a.slice(5).some(v=>v);
+$('#name').textContent=used===1?P[a.findIndex(v=>v)][0]:d<6?item.n:item.n+'に にた色';
+if(mode==='free'&&!extra&&d<6&&!found.includes(item.n)){found.push(item.n);try{localStorage.setItem('iroFound',JSON.stringify(found))}catch(e){}$('#msg').textContent=`✨「${item.n}」を発見！`;drawBook()}}
+function add(el,label,fn){const b=document.createElement('button');b.innerHTML=label;b.onclick=()=>fn(b);el.appendChild(b);return b}
+P.forEach(([n,h],i)=>{const b=add($('#paints'),`<span class="dot" style="background:${h}"></span>${n}`,()=>{if(drops.length<20){drops.push(i);update()}});if(i>4)b.className='extra'});
+$('#undo').onclick=()=>{drops.pop();update()};
+$('#clear').onclick=()=>{drops=[];update()};
+// チャレンジ
+function newTarget(){const list=BOOK.slice(5).filter(b=>b!==target);target=list[Math.floor(Math.random()*list.length)];$('#target').style.backgroundColor=css(target.c);$('#tname').textContent=target.n;drops=[];update()}
+$('#check').onclick=()=>{const c=color(amounts());if(!c)return;const d=dist(c,target.c);
+if(d<14){if(!$('#check').disabled){ok++;$('#check').disabled=true}$('#msg').textContent='せいかい！そっくり！🎉';$('#score').textContent=`できた色 ${ok}こ`}
+else $('#msg').textContent=d<50?'おしい！もう少し 👍':'まだちがうみたい 🤔'};
+$('#hint').onclick=()=>$('#msg').textContent='つかう絵の具：'+target.a.map((v,i)=>v?P[i][0]:'').filter(x=>x).join('・');
+$('#next').onclick=()=>{$('#check').disabled=false;newTarget()};
+// クイズ
+let q,qok=0,qn=0,done=false;
+const shuffle=a=>[...a].sort(()=>Math.random()-.5);
+function newQ(){const list=BOOK.slice(5).filter(b=>b!==q);q=list[Math.floor(Math.random()*list.length)];done=false;
+$('#qq').textContent=text(q.a).replace(/\d+/g,n=>`（${n}てき）`)+' は何色？';$('#qc').innerHTML='';$('#qmsg').textContent='';$('#qbowl').style.backgroundColor='#f4f4f4';
+shuffle([q,...shuffle(BOOK.filter(b=>b!==q&&dist(b.c,q.c)>60)).slice(0,3)]).forEach(c=>add($('#qc'),c.n,b=>{if(done)return;done=true;qn++;
+if(c===q){qok++;$('#qmsg').textContent='せいかい！🎉'}else $('#qmsg').textContent=`ざんねん！答えは「${q.n}」`;
+$('#qbowl').style.backgroundColor=css(q.c);$('#qscore').textContent=`せいかい ${qok} / ${qn}`;add($('#qc'),'次の問題 ▶',newQ)}))}
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{mode=b.dataset.m;document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('on',x===b));
+$('#lab').hidden=mode==='quiz'||mode==='wheel';$('#wheel').hidden=mode!=='wheel';$('#quiz').hidden=mode!=='quiz';$('#book').hidden=mode!=='free';
+['#goal','#check','#hint','#next'].forEach(s=>$(s).hidden=mode!=='make');$('#score').hidden=mode!=='make';$('#lab').classList.toggle('basic',mode==='make');
+drops=[];update();if(mode==='make'){$('#check').disabled=false;newTarget()}if(mode==='quiz')newQ()});
+// 色相環（上の赤から時計回り）
+const W=[['赤','#d6332a','もとになる色（三原色の赤）'],['朱色','#da5a2e','赤と黄色をまぜる（赤が多い）'],['ミカン色','#e28d37','赤と黄色をまぜる'],['黄色','#efcd4b','もとになる色（三原色の黄）'],
+['黄緑','#a5c64a','黄色と青をまぜる（黄色が多い）'],['緑','#4e9d55','黄色と青をまぜる'],['青緑','#458c79','黄色と青をまぜる（青が少し多い）'],['緑がかった青','#2c6279','黄色と青をまぜる（青がとても多い）'],
+['青','#234993','もとになる色（三原色の青）'],['こい青紫','#342580','赤と青をまぜる（青がとても多い）'],['青紫色','#661d77','赤と青をまぜる（青が多い）'],['赤紫色','#ae2755','赤と青をまぜる（赤が多い）']];
+const pt=(r,d)=>[170+r*Math.sin(d*Math.PI/180),170-r*Math.cos(d*Math.PI/180)];
+$('#ring').innerHTML=W.map(([n,c],i)=>{const a=i*30-15,b=a+30,[x1,y1]=pt(165,a),[x2,y2]=pt(165,b),[x3,y3]=pt(95,b),[x4,y4]=pt(95,a),[tx,ty]=pt(130,i*30);
+const label=n==='緑がかった青'?'':n.replace('こい','');
+return `<g data-i="${i}" style="cursor:pointer"><path d="M${x1} ${y1}A165 165 0 0 1 ${x2} ${y2}L${x3} ${y3}A95 95 0 0 0 ${x4} ${y4}Z" fill="${c}" stroke="#fff" stroke-width="3"/><text x="${tx}" y="${ty+5}" text-anchor="middle" font-size="14" font-weight="bold" fill="${i>=2&&i<=4?'#222':'#fff'}">${label}</text></g>`}).join('')+'<text id="center" x="170" y="176" text-anchor="middle" font-size="20">色相環</text><line id="axis" stroke="#888" stroke-width="4" stroke-linecap="round"/>';
+document.querySelectorAll('#ring g').forEach(g=>g.onclick=()=>{const i=+g.dataset.i,j=(i+6)%12;
+const [x1,y1]=pt(88,i*30),[x2,y2]=pt(88,j*30),l=$('#axis');l.setAttribute('x1',x1);l.setAttribute('y1',y1);l.setAttribute('x2',x2);l.setAttribute('y2',y2);
+$('#center').setAttribute('visibility','hidden');
+$('#wname').textContent=`${W[i][0]} の補色は ${W[j][0]}`;
+$('#wpair').innerHTML=[i,j].map(k=>`<span class="chip"><i style="background:${W[k][1]}"></i>${W[k][0]}</span>`).join('');
+$('#wtext').textContent=`${W[i][0]}：${W[i][2]}`});
+drawBook();update();
+</script>
+</body>
+</html>
